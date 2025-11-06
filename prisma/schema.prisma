@@ -1,0 +1,191 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(auto()) @map("_id") @db.ObjectId
+  type         UserType      @default(ADMIN)
+  email        String        @unique
+  name         String
+  password     String
+  profileURL   String?
+  planType     PlanType      @default(FREE)
+  emailVerified Boolean   @default(false)
+  image         String?
+
+
+  projects         UserProject[]    // projects where user is a member
+  subscriptions    Subscription[]
+  testimonialExport TestimonialExportLimit?
+  sessions      Session[]
+  accounts      Account[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+
+model Plan {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  name            String
+  uniqueName      String
+  type            PlanType @unique
+  priceMonthly    Float
+  priceYearly     Float
+  paddleProductId String
+  features        Json
+
+  subscriptions Subscription[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Subscription {
+  id                   String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId               String    @db.ObjectId
+  user                 User      @relation(fields: [userId], references: [id])
+  planId               String    @db.ObjectId
+  plan                 Plan      @relation(fields: [planId], references: [id])
+  status               String
+  startDate            DateTime
+  endDate              DateTime?
+  nextPaymentDate      DateTime? // NEW field for tracking upcoming payments
+  paddleSubscriptionId String?
+  createdAt            DateTime  @default(now())
+}
+
+model Project {
+  id           String          @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  description  String?
+  url          String?
+
+  teamMembers  UserProject[]
+  testimonials Testimonial[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model UserProject {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  projectId  String   @db.ObjectId
+  project    Project  @relation(fields: [projectId], references: [id])
+
+  userId     String   @db.ObjectId
+  user       User     @relation(fields: [userId], references: [id])
+
+  role       MemberRole @default(VIEWER)
+  joinedAt   DateTime   @default(now())
+}
+
+enum MemberRole {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+model Testimonial {
+  id               String          @id @default(auto()) @map("_id") @db.ObjectId
+  authorName       String
+  authorProfilePic String?
+  authorTitle      String?
+  authorCompany    String?
+  content          String
+  rating           Float?
+  type             TestimonialType
+  source           String?
+
+  projectId String  @db.ObjectId
+  project   Project @relation(fields: [projectId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TestimonialExportLimit {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String @unique @db.ObjectId
+  user        User   @relation(fields: [userId], references: [id])
+  exportCount Int
+}
+
+enum UserType {
+  ADMIN
+  MEMBER
+}
+
+enum TestimonialType {
+  TEXT
+  VIDEO
+}
+
+enum TestimonialStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+enum PlanType {
+  FREE
+  PRO_MONTH
+  PRO_YEAR
+}
+
+enum TestimonialSource {
+  FORM
+  OTHER
+}
+
+model Session {
+  id        String   @id @map("_id")
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @map("_id")
+  accountId             String
+  providerId            String
+  userId                String    @db.ObjectId
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @map("_id")
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@map("verification")
+}

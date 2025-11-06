@@ -1,0 +1,1 @@
+export const FREE_PLAN_EXPORT_LIMIT = 5;
